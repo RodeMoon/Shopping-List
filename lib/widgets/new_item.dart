@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shopping_list/data/categories.dart';
 import 'package:shopping_list/models/category.dart';
+import 'package:http/http.dart' as http;
 import 'package:shopping_list/models/items.dart';
 
 class NewItem extends StatefulWidget {
@@ -14,14 +17,35 @@ class _NewItemState extends State<NewItem> {
   final _formKey = GlobalKey<FormState>();
   String _nameInput = '';
   int _quantityInput = 1;
-  var _selectedCategory = category[Categories.fruits];
+  var _selectedCategory = categories[Categories.fruits];
+  bool _isSubmitting = false;
 
-  void _saveItem() {
+  void _saveItem() async {
     if (_formKey.currentState!.validate()) {
       _formKey.currentState!.save();
+      setState(() {
+        _isSubmitting = true;
+      });
+
+      final url = Uri.https(
+        'flutter-apps-872f9-default-rtdb.firebaseio.com',
+        'shopping-list.json',
+      );
+      final response = await http.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'name': _nameInput,
+          'quantity': _quantityInput,
+          'category': _selectedCategory!.title,
+        }),
+      );
+      final Map<String, dynamic> responseData = json.decode(response.body);
+
+      if (!context.mounted) return;
       Navigator.of(context).pop(
         Items(
-          id: DateTime.now().toString(),
+          id: responseData['name'],
           name: _nameInput,
           quantity: _quantityInput,
           category: _selectedCategory!,
@@ -65,9 +89,7 @@ class _NewItemState extends State<NewItem> {
         foregroundColor: Colors.white,
       ),
       body: Container(
-        decoration: BoxDecoration(
-          gradient: pinkGrad,
-        ),
+        decoration: BoxDecoration(gradient: pinkGrad),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Center(
@@ -80,7 +102,10 @@ class _NewItemState extends State<NewItem> {
                 elevation: 8,
                 color: Colors.white.withOpacity(0.95),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 18,
+                  ),
                   child: Form(
                     key: _formKey,
                     child: Column(
@@ -90,7 +115,9 @@ class _NewItemState extends State<NewItem> {
                           decoration: inputDecoration.copyWith(
                             labelText: 'Item name',
                             labelStyle: TextStyle(color: Colors.pink.shade700),
-                            counterStyle: TextStyle(color: Colors.pink.shade400),
+                            counterStyle: TextStyle(
+                              color: Colors.pink.shade400,
+                            ),
                           ),
                           keyboardType: TextInputType.name,
                           maxLength: 50,
@@ -135,7 +162,7 @@ class _NewItemState extends State<NewItem> {
                             labelStyle: TextStyle(color: Colors.pink.shade700),
                           ),
                           items: [
-                            for (final mycategory in category.entries)
+                            for (final mycategory in categories.entries)
                               DropdownMenuItem(
                                 value: mycategory.value,
                                 child: Row(
@@ -165,30 +192,43 @@ class _NewItemState extends State<NewItem> {
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             ElevatedButton(
-                              onPressed: _saveItem,
+                              onPressed: _isSubmitting ? null : _saveItem,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.pinkAccent,
                                 foregroundColor: Colors.white,
-                                padding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 14,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 elevation: 4,
                               ),
-                              child: Text('Add Item'),
+                              child: _isSubmitting
+                                  ? SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(),
+                                    )
+                                  : const Text('Add Item'),
                             ),
                             SizedBox(width: 12),
                             TextButton(
                               onPressed: () {
                                 _formKey.currentState!.reset();
                                 setState(() {
-                                  _selectedCategory = category[Categories.fruits];
+                                  _selectedCategory =
+                                      categories[Categories.fruits];
                                   _quantityInput = 1;
                                 });
                               },
                               style: TextButton.styleFrom(
                                 foregroundColor: Colors.pinkAccent,
-                                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 14,
+                                ),
                               ),
                               child: Text('Clear'),
                             ),
